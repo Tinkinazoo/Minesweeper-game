@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Сапер</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: #333;
+            padding: 20px;
+        }
+        
+        .container {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            padding: 25px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #2575fc;
+            margin-bottom: 15px;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .description {
+            color: #666;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        #status {
+            margin: 15px 0;
+            font-size: 1.2rem;
+            font-weight: bold;
+            height: 30px;
+            color: #2575fc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        button {
+            padding: 10px 20px;
+            background: linear-gradient(to right, #2575fc, #6a11cb);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        select {
+            padding: 10px 20px;
+            border: 2px solid #2575fc;
+            border-radius: 50px;
+            font-size: 1rem;
+            background-color: white;
+            cursor: pointer;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-bottom: 15px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        canvas {
+            border: 2px solid #2575fc;
+            border-radius: 10px;
+            background-color: #f0f0f0;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .instructions {
+            margin-top: 20px;
+            text-align: left;
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 5px solid #2575fc;
+        }
+        
+        .instructions h3 {
+            color: #2575fc;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            list-style-type: none;
+            padding-left: 10px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-start;
+        }
+        
+        .instructions li::before {
+            content: "•";
+            color: #2575fc;
+            font-weight: bold;
+            display: inline-block;
+            width: 20px;
+        }
+        
+        @media (max-width: 600px) {
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Сапер</h1>
+        <p class="description">Классическая игра, в которой нужно найти все мины, не подорвавшись</p>
+        
+        <div class="game-container">
+            <div class="controls">
+                <select id="difficulty">
+                    <option value="easy">Легкий (9x9, 10 мин)</option>
+                    <option value="medium">Средний (16x16, 40 мин)</option>
+                    <option value="hard">Сложный (16x30, 99 мин)</option>
+                </select>
+                <button id="restart">Новая игра</button>
+            </div>
+            
+            <div class="stats">
+                <div id="mines-count">Мины: 10</div>
+                <div id="flags-count">Флаги: 0</div>
+                <div id="timer">Время: 0 сек</div>
+            </div>
+            
+            <div id="status">Нажмите "Новая игра" чтобы начать</div>
+            <canvas id="minesweeper" width="270" height="270"></canvas>
+            
+            <div class="instructions">
+                <h3>Как играть:</h3>
+                <ul>
+                    <li>Левый клик - открыть ячейку</li>
+                    <li>Правый клик - поставить/убрать флажок</li>
+                    <li>Цифры показывают количество мин вокруг ячейки</li>
+                    <li>Откройте все ячейки без мин, чтобы победить</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Конфигурации сложности
+        const DIFFICULTY = {
+            easy: { rows: 9, cols: 9, mines: 10 },
+            medium: { rows: 16, cols: 16, mines: 40 },
+            hard: { rows: 16, cols: 30, mines: 99 }
+        };
+
+        // Переменные игры
+        let canvas, ctx;
+        let board = [];
+        let gameState = 'waiting'; // waiting, playing, win, lose
+        let minesCount = 0;
+        let flagsCount = 0;
+        let revealedCount = 0;
+        let rows, cols;
+        let cellSize = 30;
+        let timerInterval;
+        let seconds = 0;
+
+        // Цвета для цифр
+        const numberColors = [
+            '#0000FF', // 1 - синий
+            '#008000', // 2 - зеленый
+            '#FF0000', // 3 - красный
+            '#000080', // 4 - темно-синий
+            '#800000', // 5 - темно-красный
+            '#008080', // 6 - бирюзовый
+            '#000000', // 7 - черный
+            '#808080'  // 8 - серый
+        ];
+
+        // Инициализация игры
+        function initGame() {
+            clearInterval(timerInterval);
+            seconds = 0;
+            updateTimer();
+            
+            const difficulty = document.getElementById('difficulty').value;
+            const config = DIFFICULTY[difficulty];
+            
+            rows = config.rows;
+            cols = config.cols;
+            minesCount = config.mines;
+            flagsCount = 0;
+            revealedCount = 0;
+            
+            // Устанавливаем размер canvas
+            canvas.width = cols * cellSize;
+            canvas.height = rows * cellSize;
+            
+            // Обновляем счетчики
+            document.getElementById('mines-count').textContent = `Мины: ${minesCount}`;
+            document.getElementById('flags-count').textContent = `Флаги: ${flagsCount}`;
+            
+            // Создаем пустое поле
+            createEmptyBoard();
+            
+            // Обновляем статус
+            updateStatus('Сделайте первый клик');
+            
+            gameState = 'waiting';
+            
+            // Рисуем начальное поле
+            drawBoard();
+        }
+
+        // Создание пустого поля
+        function createEmptyBoard() {
+            board = [];
+            for (let r = 0; r < rows; r++) {
+                board[r] = [];
+                for (let c = 0; c < cols; c++) {
+                    board[r][c] = {
+                        isMine: false,
+                        isRevealed: false,
+                        isFlagged: false,
+                        neighborMines: 0
+                    };
+                }
+            }
+        }
+
+        // Размещение мин на поле после первого клика
+        function placeMines(firstClickRow, firstClickCol) {
+            let minesPlaced = 0;
+            
+            while (minesPlaced < minesCount) {
+                const r = Math.floor(Math.random() * rows);
+                const c = Math.floor(Math.random() * cols);
+                
+                // Не ставим мину на первую открытую ячейку и вокруг нее
+                if (!board[r][c].isMine && 
+                    !(r >= firstClickRow - 1 && r <= firstClickRow + 1 && 
+                      c >= firstClickCol - 1 && c <= firstClickCol + 1)) {
+                    board[r][c].isMine = true;
+                    minesPlaced++;
+                    
+                    // Обновляем счетчики мин у соседей
+                    updateNeighborMines(r, c);
+                }
+            }
+            
+            // Запускаем таймер
+            startTimer();
+        }
+
+        // Обновление счетчиков мин у соседних клеток
+        function updateNeighborMines(mineRow, mineCol) {
+            for (let r = Math.max(0, mineRow - 1); r <= Math.min(rows - 1, mineRow + 1); r++) {
+                for (let c = Math.max(0, mineCol - 1); c <= Math.min(cols - 1, mineCol + 1); c++) {
+                    if (!(r === mineRow && c === mineCol)) {
+                        board[r][c].neighborMines++;
+                    }
+                }
+            }
+        }
+
+        // Обработка кликов мыши
+        function handleMouseDown(e) {
+            if (gameState === 'win' || gameState === 'lose') return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const col = Math.floor(x / cellSize);
+            const row = Math.floor(y / cellSize);
+            
+            // Проверяем, что клик в пределах поля
+            if (row >= 0 && row < rows && col >= 0 && col < cols) {
+                // Левый клик
+                if (e.button === 0 && !board[row][col].isFlagged) {
+                    if (gameState === 'waiting') {
+                        placeMines(row, col);
+                        gameState = 'playing';
+                    }
+                    
+                    if (!board[row][col].isRevealed) {
+                        revealCell(row, col);
+                    }
+                }
+                // Правый клик
+                else if (e.button === 2) {
+                    e.preventDefault();
+                    if (!board[row][col].isRevealed) {
+                        toggleFlag(row, col);
+                    }
+                }
+                
+                drawBoard();
+                checkGameState();
+            }
+        }
+
+        // Открытие ячейки
+        function revealCell(row, col) {
+            const cell = board[row][col];
+            
+            if (cell.isRevealed || cell.isFlagged) return;
+            
+            cell.isRevealed = true;
+            revealedCount++;
+            
+            // Если наступили на мину
+            if (cell.isMine) {
+                gameState = 'lose';
+                revealAllMines();
+                return;
+            }
+            
+            // Если ячейка пустая, открываем соседей
+            if (cell.neighborMines === 0) {
+                for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+                    for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
+                        if (!(r === row && c === col) && !board[r][c].isRevealed) {
+                            revealCell(r, c);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Установка/снятие флажка
+        function toggleFlag(row, col) {
+            const cell = board[row][col];
+            
+            if (!cell.isRevealed) {
+                cell.isFlagged = !cell.isFlagged;
+                flagsCount += cell.isFlagged ? 1 : -1;
+                document.getElementById('flags-count').textContent = `Флаги: ${flagsCount}`;
+                updateStatus(`Осталось мин: ${minesCount - flagsCount}`);
+            }
+        }
+
+        // Показать все мины при проигрыше
+        function revealAllMines() {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (board[r][c].isMine) {
+                        board[r][c].isRevealed = true;
+                    }
+                }
+            }
+        }
+
+        // Проверка состояния игры
+        function checkGameState() {
+            if (gameState === 'lose') {
+                updateStatus('Вы проиграли! Нажмите "Новая игра"');
+                clearInterval(timerInterval);
+                return;
+            }
+            
+            // Проверка на победу: все не-мины открыты
+            if (revealedCount === rows * cols - minesCount) {
+                gameState = 'win';
+                updateStatus('Поздравляем! Вы выиграли!');
+                clearInterval(timerInterval);
+            }
+        }
+
+        // Обновление статусной строки
+        function updateStatus(message) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+        }
+
+        // Запуск таймера
+        function startTimer() {
+            clearInterval(timerInterval);
+            seconds = 0;
+            updateTimer();
+            
+            timerInterval = setInterval(() => {
+                seconds++;
+                updateTimer();
+            }, 1000);
+        }
+
+        // Обновление отображения таймера
+        function updateTimer() {
+            document.getElementById('timer').textContent = `Время: ${seconds} сек`;
+        }
+
+        // Отрисовка игрового поля
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = board[r][c];
+                    const x = c * cellSize;
+                    const y = r * cellSize;
+                    
+                    // Рисуем ячейку
+                    ctx.strokeStyle = '#999';
+                    ctx.strokeRect(x, y, cellSize, cellSize);
+                    
+                    if (cell.isRevealed) {
+                        // Открытая ячейка
+                        ctx.fillStyle = '#ddd';
+                        ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
+                        
+                        if (cell.isMine) {
+                            // Мина
+                            ctx.fillStyle = '#000';
+                            ctx.beginPath();
+                            ctx.arc(x + cellSize / 2, y + cellSize / 2, cellSize / 3, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else if (cell.neighborMines > 0) {
+                            // Цифра
+                            ctx.font = `bold ${cellSize * 0.6}px Arial`;
+                            ctx.fillStyle = numberColors[cell.neighborMines - 1];
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(cell.neighborMines, x + cellSize / 2, y + cellSize / 2);
+                        }
+                    } else {
+                        // Неоткрытая ячейка
+                        ctx.fillStyle = '#b3d9ff';
+                        ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
+                        
+                        // Тень для 3D эффекта
+                        ctx.strokeStyle = '#99c2ff';
+                        ctx.beginPath();
+                        ctx.moveTo(x + cellSize, y);
+                        ctx.lineTo(x + cellSize, y + cellSize);
+                        ctx.lineTo(x, y + cellSize);
+                        ctx.stroke();
+                        
+                        if (cell.isFlagged) {
+                            // Флажок
+                            ctx.fillStyle = '#FF0000';
+                            ctx.beginPath();
+                            ctx.moveTo(x + cellSize * 0.2, y + cellSize * 0.2);
+                            ctx.lineTo(x + cellSize * 0.8, y + cellSize * 0.5);
+                            ctx.lineTo(x + cellSize * 0.2, y + cellSize * 0.8);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            // Получаем элементы DOM
+            canvas = document.getElementById('minesweeper');
+            ctx = canvas.getContext('2d');
+            const restartButton = document.getElementById('restart');
+            
+            // Запрещаем контекстное меню на canvas (для работы правого клика)
+            canvas.addEventListener('contextmenu', e => e.preventDefault());
+            
+            // Добавляем обработчики событий
+            canvas.addEventListener('mousedown', handleMouseDown);
+            restartButton.addEventListener('click', initGame);
+            
+            // Инициализируем игру
+            initGame();
+        });
+    </script>
+</body>
+</html>
